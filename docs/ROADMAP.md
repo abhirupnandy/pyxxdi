@@ -15,23 +15,28 @@ version tag (`vX.Y.Z`) is created only at the end of a phase, per the plan below
 ## Phase 1 — Core citation indices
 
 - `h_index`, `g_index`: direct ports, no bibliometric-category dependency.
+- Reimplement `agop::index.h`/`agop::index.g` as private `_index_h`/`_index_g` numpy
+  helpers (no `agop` runtime dependency — see CLAUDE.md Code standards).
 - Parity tests against golden fixtures, including ties and zero-citation edge cases.
 
 ## Phase 2 — x-index and xd-index
 
-- `x_index`, `xd_index`.
+- `x_index`, `xd_index`, each with a `type = "h" | "g"` argument (there is no separate
+  "x_g"/"x_dg" function — `type` swaps the `_index_h`/`_index_g` helper from Phase 1).
 - Handling of multi-value delimiter fields (`;`, `/`, `:`, `,`) via `dlm`.
 - Edge-case tests: empty keyword/category cells, NA in `cit`.
 
 ## Phase 3 — IVW-adjusted xd-index
 
-- `ivw_xd_index`.
+- `ivw_xd_index` (also takes `type`).
 - Confirm inverse-variance weighting formula against Lathabai, Nandy & Singh (2021).
 
-## Phase 4 — x_g and x_dg variants
+## Phase 4 — xc-index and xo-index
 
-- Blocked on open question 1 (exact definitions, and whether 2021/2023/2024 papers differ).
-- Implement once definitions are confirmed.
+- `xc_index` (category-adjusted expertise index) and `xo_index` (overall expertise index,
+  combining keywords and categories), each with `type`.
+- Not in the original CLAUDE.md function list; added after checking the xxdi 1.26.8 source,
+  where both are exported alongside x_index/xd_index/ivw_xd_index.
 
 ## Phase 5 — Plotting support
 
@@ -48,11 +53,7 @@ version tag (`vX.Y.Z`) is created only at the end of a phase, per the plan below
 - Full parity test suite green against golden fixtures.
 - `CHANGELOG.md` finalized, `vX.Y.Z` tag cut.
 
-## Open questions blocking later phases
+## Resolved questions
 
-See "Open questions" in `CLAUDE.md`. Do not implement anything tied to these until answered:
-
-1. Exact definitions of x_g and x_dg, and whether the 2021, 2023, and 2024 papers differ.
-2. Whether `agop` (R dependency) is needed in the Python port, and which functions it supports.
-3. Minimum Python version.
-4. Licence confirmation against the R package.
+See "Resolved questions" in `CLAUDE.md` for the full detail (x_g/x_dg naming, `agop`,
+minimum Python version 3.10, licence confirmation).
