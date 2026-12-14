@@ -7,6 +7,8 @@ All notable changes to this project are documented here. Format loosely follows
 
 ### Added
 
+- Fractional and field-normalised variants of `x_index`, available with
+  both h- and g-type ranking.
 - `ivw_xd_index` with h- and g-type ranking based on sample or supplied
   category citation variances.
 - `xd_index` with h- and g-type ranking of subject categories and support for

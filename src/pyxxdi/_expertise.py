@@ -61,30 +61,63 @@ def _label_citations(
     return rows.assign(label=rows["label"].str.strip(" \t\r\n"))
 
 
-def _field_normalise(rows: pd.DataFrame, mfc: pd.DataFrame | None) -> pd.DataFrame:
+def _field_normalise(
+    rows: pd.DataFrame, mfc: pd.DataFrame | None, label_key: str
+) -> pd.DataFrame:
     if mfc is None:
         means = rows.groupby("label")["cit"].transform("mean")
     else:
         rows = rows.merge(
-            mfc[["cat", "mean"]].rename(columns={"cat": "label"}),
+            mfc[[label_key, "mean"]].rename(columns={label_key: "label"}),
             on="label",
             how="left",
         ).dropna(subset=["mean"])
         means = rows["mean"]
-    return rows.assign(cit=rows["cit"] / means.replace(0, 0.01))
+    return rows.assign(cit=rows["cit"] / means.astype(float).replace(0, 0.01))
 
 
-def _validate_category_statistic(table: pd.DataFrame, column: str, name: str) -> None:
+def _validate_label_statistic(
+    table: pd.DataFrame, label_key: str, column: str, name: str
+) -> None:
     if not isinstance(table, pd.DataFrame):
         raise TypeError(f"{name} must be a pandas DataFrame")
-    _require_columns(table, "cat", column)
+    _require_columns(table, label_key, column)
     if table.isna().any().any():
         raise ValueError(f"{name} must not contain missing values")
-    if not table.empty and pd.api.types.infer_dtype(table["cat"]) != "string":
-        raise TypeError(f"{name}['cat'] must contain strings")
+    if not table.empty and pd.api.types.infer_dtype(table[label_key]) != "string":
+        raise TypeError(f"{name}['{label_key}'] must contain strings")
     values = table[column]
     if values.dtype.kind not in "iuf" or (values < 0).any():
         raise ValueError(f"{name}['{column}'] must contain non-negative numbers")
+
+
+def _variant_citations(
+    df: pd.DataFrame,
+    label: str,
+    id: str,
+    cit: str,
+    dlm: str,
+    *,
+    label_key: str,
+    variant: str,
+    inst: str | None,
+    mfc: pd.DataFrame | None,
+) -> pd.DataFrame:
+    if variant not in ("U", "f", "FN"):
+        raise ValueError("variant must be 'U', 'f', or 'FN'")
+    if variant == "f" and not isinstance(inst, str):
+        raise TypeError("inst must name a column for the fractional variant")
+    if mfc is not None:
+        _validate_label_statistic(mfc, label_key, "mean", "mfc")
+
+    rows = _label_citations(df, label, id, cit, dlm, inst if variant == "f" else None)
+    if label_key == "cat":
+        rows = rows.loc[rows["label"].ne("")]
+    if variant == "f":
+        return rows.assign(cit=rows["cit"] / rows["inst"])
+    if variant == "FN":
+        return _field_normalise(rows, mfc, label_key)
+    return rows
 
 
 def _sample_variance(citations: pd.Series) -> float:
@@ -124,6 +157,10 @@ def x_index(
     type: str = "h",
     dlm: str = ";",
     plot: bool = False,
+    *,
+    inst: str | None = None,
+    mfc: pd.DataFrame | None = None,
+    variant: str = "U",
 ) -> dict[str, int | list[str]]:
     """Compute an institution's expertise index from keyword citation totals.
 
@@ -144,6 +181,16 @@ def x_index(
         Delimiter pattern for splitting keywords.
     plot : bool, default False
         Reserved for plotting support. True raises NotImplementedError.
+    inst : str, optional
+        Column with the number of institutions per document. Required for
+        the fractional variant, which divides citations by this count.
+        Rows with missing counts are dropped for that variant.
+    mfc : pandas.DataFrame, optional
+        Population means for the field-normalised variant, with columns
+        ``kw`` and ``mean``. Keywords absent from the table are excluded.
+        With no table, use sample means. Zero means are replaced with 0.01.
+    variant : {"U", "f", "FN"}, default "U"
+        Unconditional, fractional, or field-normalised citation totals.
 
     Returns
     -------
@@ -155,8 +202,12 @@ def x_index(
     ----------
     Lathabai, H. H., Nandy, A., and Singh, V. K. (2021).
     Scientometrics 126, 9557–9583. doi:10.1007/s11192-021-04188-3.
+    The Python fractional and field-normalised variants adapt the citation
+    adjustments from xxdi's xd-index to keyword totals.
     """
-    rows = _label_citations(df, kw, id, cit, dlm)
+    rows = _variant_citations(
+        df, kw, id, cit, dlm, label_key="kw", variant=variant, inst=inst, mfc=mfc
+    )
     value, keywords = _rank_labels(rows, type, plot)
     return {"value": value, "keywords": keywords}
 
@@ -215,20 +266,9 @@ def xd_index(
     x_d-index: An overall scholarly expertise index for the research portfolio
     management of institutions. Proceedings of ISSI. doi:10.5281/zenodo.8305585.
     """
-    if variant not in ("U", "f", "FN"):
-        raise ValueError("variant must be 'U', 'f', or 'FN'")
-    if variant == "f" and not isinstance(inst, str):
-        raise TypeError("inst must name a column for the fractional variant")
-    if mfc is not None:
-        _validate_category_statistic(mfc, "mean", "mfc")
-
-    rows = _label_citations(df, cat, id, cit, dlm, inst if variant == "f" else None)
-    rows = rows.loc[rows["label"].ne("")]
-    if variant == "f":
-        rows = rows.assign(cit=rows["cit"] / rows["inst"])
-    elif variant == "FN":
-        rows = _field_normalise(rows, mfc)
-
+    rows = _variant_citations(
+        df, cat, id, cit, dlm, label_key="cat", variant=variant, inst=inst, mfc=mfc
+    )
     value, categories = _rank_labels(rows, type, plot)
     return {"value": value, "categories": categories}
 
@@ -288,7 +328,7 @@ def ivw_xd_index(
     if vfc is None:
         rows = rows.assign(var=rows.groupby("label")["cit"].transform(_sample_variance))
     else:
-        _validate_category_statistic(vfc, "var", "vfc")
+        _validate_label_statistic(vfc, "cat", "var", "vfc")
         rows = rows.merge(
             vfc[["cat", "var"]].rename(columns={"cat": "label"}),
             on="label",
