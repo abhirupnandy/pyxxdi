@@ -1,8 +1,6 @@
 """Shared input validation, mirroring the ``checkmate`` assertions in xxdi (R).
 
-These helpers back every public index function, so the same input rules
-(shape, required columns, non-negative integer citations, non-missing ids)
-only need to be gotten right once.
+These helpers cover DataFrame shape, required columns, and count coercion.
 """
 
 from __future__ import annotations
@@ -30,15 +28,16 @@ def _require_columns(df: pd.DataFrame, *names: str | None) -> None:
         raise KeyError(f"column(s) not found in df: {missing}")
 
 
-def _citation_series(df: pd.DataFrame, cit: str) -> pd.Series:
-    """Coerce ``df[cit]`` to a nullable integer Series, validating non-negativity."""
-    series = df[cit]
+def _as_nullable_integers(series: pd.Series) -> pd.Series:
     if not pd.api.types.is_integer_dtype(series):
         numeric = pd.to_numeric(series, errors="coerce")
-        series = pd.Series(np.trunc(numeric), index=df.index).astype("Int64")
-    else:
-        series = series.astype("Int64")
+        series = np.trunc(numeric)
+    return series.astype("Int64")
 
+
+def _citation_series(df: pd.DataFrame, cit: str) -> pd.Series:
+    """Coerce ``df[cit]`` to a nullable integer Series, validating non-negativity."""
+    series = _as_nullable_integers(df[cit])
     non_null = series.dropna()
     if (non_null < 0).any():
         raise ValueError(

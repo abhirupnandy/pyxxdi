@@ -7,6 +7,8 @@ All notable changes to this project are documented here. Format loosely follows
 
 ### Added
 
+- `xd_index` with h- and g-type ranking of subject categories and support for
+  unconditional, fractional, and field-normalised citation totals.
 - `x_index` with h- and g-type ranking, custom delimiters, and core keywords.
 - `h_index` and `g_index`, ported from xxdi (R)'s `h_index`/`g_index`. Citation ranking
   itself is handled by private `_index_h`/`_index_g` helpers (numpy reimplementations of
