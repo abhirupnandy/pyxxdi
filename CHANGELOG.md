@@ -7,6 +7,7 @@ All notable changes to this project are documented here. Format loosely follows
 
 ### Added
 
+- `x_index` with h- and g-type ranking, custom delimiters, and core keywords.
 - `h_index` and `g_index`, ported from xxdi (R)'s `h_index`/`g_index`. Citation ranking
   itself is handled by private `_index_h`/`_index_g` helpers (numpy reimplementations of
   `agop::index.h`/`agop::index.g`, so the Python port doesn't need an R-interop dependency).
