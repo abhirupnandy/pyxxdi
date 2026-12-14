@@ -7,6 +7,9 @@ measures how broadly an institution's research strengths extend across subject
 categories. The package also provides the standard h- and g-indices for
 publication citations.
 
+See the [Python package manual](docs/manual.md) for function signatures,
+parameters, and worked examples.
+
 ## Installation
 
 Install from the repository with Python 3.10 or later. The Python package uses
