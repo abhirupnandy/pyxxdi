@@ -94,7 +94,7 @@ papers have at least two citations each. The third most cited paper has two
 citations, so the h-index is 2.
 
 ```python
-assert h_index(papers, cit="citations") == 2
+print(h_index(papers, cit="citations"))  # 2
 ```
 
 ## `g_index`
@@ -106,20 +106,43 @@ the example have 14 citations in total, enough to meet the threshold of 9.
 The top four also have 14 citations, below the threshold of 16.
 
 ```python
-assert g_index(papers, cit="citations") == 3
+print(g_index(papers, cit="citations"))  # 3
 ```
 
 ## `x_index`
 
-`x_index(df, kw, id, cit, type="h", dlm=";", plot=False)`
+`x_index(df, kw, id, cit, type="h", dlm=";", plot=False, *, inst=None, mfc=None, variant="U")`
 
-Identify core research themes from keyword citation totals. Sum citations by
-keyword, then use `type="h"` for h-type ranking or `type="g"` for g-type
-ranking. The result contains `value` and `keywords`.
+Identify core research themes from keyword citation totals. The result
+contains `value` and `keywords`. Each citation variant works with
+`type="h"` (default) or `type="g"`.
+
+| Variant | Citation score assigned to each keyword of a publication |
+| --- | --- |
+| `"U"` | Full citation count. This is the default and matches the R x-index. |
+| `"f"` | Citation count divided by the number of institutions on the publication. Pass the count column as `inst`. Counts must be at least 1 after integer coercion, and missing counts are dropped. |
+| `"FN"` | Citation count divided by the mean for that keyword. The default uses the sample mean. |
+
+For population means in the field-normalised calculation, pass `mfc` with
+string keyword names in `kw` and non-negative numeric values in `mean`.
+The table must contain complete values. Keywords absent from it are excluded,
+and zero means are replaced with `0.01`. The fractional and field-normalised
+x-index variants adapt the R xd-index adjustments to keyword totals.
 
 ```python
 result = x_index(papers, "keywords", "paper_id", "citations", type="g")
-assert result == {"value": 3, "keywords": ["fibres", "coatings", "batteries"]}
+print(result)  # {'value': 3, 'keywords': ['fibres', 'coatings', 'batteries']}
+
+fractional = x_index(
+    papers, "keywords", "paper_id", "citations", inst="institutions", variant="f"
+)
+print(fractional)  # {'value': 2, 'keywords': ['fibres', 'coatings']}
+
+keyword_means = pd.DataFrame({"kw": ["fibres", "coatings"], "mean": [6.0, 4.0]})
+normalised = x_index(
+    papers, "keywords", "paper_id", "citations", mfc=keyword_means, variant="FN"
+)
+print(normalised)  # {'value': 2, 'keywords': ['coatings', 'fibres']}
 ```
 
 ## `xd_index`
@@ -127,7 +150,8 @@ assert result == {"value": 3, "keywords": ["fibres", "coatings", "batteries"]}
 `xd_index(df, cat, id, cit, inst=None, mfc=None, type="h", dlm=";", variant="U", plot=False)`
 
 Assess institutional expertise across subject categories. The result contains
-`value` and `categories`. Choose the citation score with `variant`.
+`value` and `categories`. Choose the citation score with `variant` and use
+`type="h"` (default) or `type="g"` with any variant.
 
 | Variant | Citation score assigned to each category of a publication |
 | --- | --- |
@@ -141,17 +165,20 @@ field-normalised calculation, categories with no entry in `mfc` are excluded
 and zero means are replaced with `0.01`.
 
 ```python
+result = xd_index(papers, "categories", "paper_id", "citations", type="g")
+print(result)  # {'value': 3, 'categories': ['Materials', 'Energy', 'Chemistry']}
+
 fractional = xd_index(
     papers, "categories", "paper_id", "citations",
     inst="institutions", variant="f",
 )
-assert fractional == {"value": 2, "categories": ["Materials", "Energy"]}
+print(fractional)  # {'value': 2, 'categories': ['Materials', 'Energy']}
 
 means = pd.DataFrame({"cat": ["Materials", "Energy"], "mean": [6.0, 5.0]})
 normalised = xd_index(
     papers, "categories", "paper_id", "citations", mfc=means, variant="FN"
 )
-assert normalised == {"value": 2, "categories": ["Energy", "Materials"]}
+print(normalised)  # {'value': 2, 'categories': ['Energy', 'Materials']}
 ```
 
 ## `ivw_xd_index`
@@ -173,13 +200,13 @@ Python's logging system at the `INFO` level.
 
 ```python
 sample = ivw_xd_index(papers, "categories", "paper_id", "citations")
-assert sample == {"value": 1, "categories": ["Materials"]}
+print(sample)  # {'value': 1, 'categories': ['Materials']}
 
 variances = pd.DataFrame({"cat": ["Materials", "Energy"], "var": [8.0, 2.0]})
 population = ivw_xd_index(
     papers, "categories", "paper_id", "citations", vfc=variances, type="g"
 )
-assert population == {"value": 2, "categories": ["Energy", "Materials"]}
+print(population)  # {'value': 2, 'categories': ['Energy', 'Materials']}
 ```
 
 ## Web of Science example data

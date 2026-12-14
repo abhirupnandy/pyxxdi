@@ -72,14 +72,17 @@ With g-type ranking, the top *k* need a combined score of at least *k²*.
 The index is the largest *k* that meets the rule.
 The returned keywords or categories are ordered by score.
 
-`xd_index` supports three variants:
+Both `x_index` and `xd_index` support three variants with either rank rule:
 
-- `variant="U"` sums whole citation counts by category.
+- `variant="U"` (default) sums whole citation counts by keyword or category.
 - `variant="f"` divides each publication's citations by its institution count.
   Pass the count column name as `inst`.
-- `variant="FN"` divides citations by the category mean. Pass `mfc` with
-  `cat` and `mean` columns to use population means. By default it uses sample
-  means.
+- `variant="FN"` divides citations by the keyword or category mean. Pass
+  `mfc` with a `mean` column and a `kw` column for `x_index` or a `cat`
+  column for `xd_index` to use population means. The default uses sample means.
+
+The Python `x_index` variants `"f"` and `"FN"` adapt the R xd-index adjustments
+to keyword scores.
 
 `ivw_xd_index` uses sample variances by default. To supply population variances,
 pass `vfc` with `cat` and `var` columns. Categories without a variance are
