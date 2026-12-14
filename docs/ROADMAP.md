@@ -29,7 +29,8 @@ version tag (`vX.Y.Z`) is created only at the end of a phase, per the plan below
 ## Phase 3 — IVW-adjusted xd-index
 
 - `ivw_xd_index` (also takes `type`).
-- Confirm inverse-variance weighting formula against Lathabai, Nandy & Singh (2021).
+- Use the category ranking from Nandy, Lathabai & Singh (2023) with the
+  inverse-variance adjustment from `ivw_xd_index` in xxdi 1.26.8.
 
 ## Phase 4 — xc-index and xo-index
 

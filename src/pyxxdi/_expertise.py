@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from math import fsum
 
@@ -16,7 +17,9 @@ from ._validate import (
     _require_dataframe_shape,
 )
 
-__all__ = ["x_index", "xd_index"]
+__all__ = ["ivw_xd_index", "x_index", "xd_index"]
+
+_logger = logging.getLogger(__name__)
 
 
 def _label_citations(
@@ -54,7 +57,7 @@ def _label_citations(
         labels = labels.str[:: separator.groups + 1]
     rows = rows.assign(label=labels).explode("label")
     rows = rows.loc[rows["label"].notna() & rows["label"].ne("")]
-    # x_index discards empty fields before trimming. xd_index also checks afterwards.
+    # x_index discards empty fields before trimming. Category indices check again.
     return rows.assign(label=rows["label"].str.strip(" \t\r\n"))
 
 
@@ -71,17 +74,26 @@ def _field_normalise(rows: pd.DataFrame, mfc: pd.DataFrame | None) -> pd.DataFra
     return rows.assign(cit=rows["cit"] / means.replace(0, 0.01))
 
 
-def _validate_field_means(mfc: pd.DataFrame) -> None:
-    if not isinstance(mfc, pd.DataFrame):
-        raise TypeError("mfc must be a pandas DataFrame")
-    _require_columns(mfc, "cat", "mean")
-    if mfc.isna().any().any():
-        raise ValueError("mfc must not contain missing values")
-    if not mfc.empty and pd.api.types.infer_dtype(mfc["cat"]) != "string":
-        raise TypeError("mfc['cat'] must contain strings")
-    means = mfc["mean"]
-    if means.dtype.kind not in "iuf" or (means < 0).any():
-        raise ValueError("mfc['mean'] must contain non-negative numbers")
+def _validate_category_statistic(table: pd.DataFrame, column: str, name: str) -> None:
+    if not isinstance(table, pd.DataFrame):
+        raise TypeError(f"{name} must be a pandas DataFrame")
+    _require_columns(table, "cat", column)
+    if table.isna().any().any():
+        raise ValueError(f"{name} must not contain missing values")
+    if not table.empty and pd.api.types.infer_dtype(table["cat"]) != "string":
+        raise TypeError(f"{name}['cat'] must contain strings")
+    values = table[column]
+    if values.dtype.kind not in "iuf" or (values < 0).any():
+        raise ValueError(f"{name}['{column}'] must contain non-negative numbers")
+
+
+def _sample_variance(citations: pd.Series) -> float:
+    if citations.size < 2:
+        return np.nan
+    # R centers the counts before summing squared deviations in extended precision.
+    counts = citations.to_numpy(dtype=np.longdouble)
+    centered = counts - float(counts.mean())
+    return float(np.square(centered).sum() / (counts.size - 1))
 
 
 def _rank_labels(rows: pd.DataFrame, type: str, plot: bool) -> tuple[int, list[str]]:
@@ -208,7 +220,7 @@ def xd_index(
     if variant == "f" and not isinstance(inst, str):
         raise TypeError("inst must name a column for the fractional variant")
     if mfc is not None:
-        _validate_field_means(mfc)
+        _validate_category_statistic(mfc, "mean", "mfc")
 
     rows = _label_citations(df, cat, id, cit, dlm, inst if variant == "f" else None)
     rows = rows.loc[rows["label"].ne("")]
@@ -217,5 +229,85 @@ def xd_index(
     elif variant == "FN":
         rows = _field_normalise(rows, mfc)
 
+    value, categories = _rank_labels(rows, type, plot)
+    return {"value": value, "categories": categories}
+
+
+def ivw_xd_index(
+    df: pd.DataFrame,
+    cat: str,
+    id: str,
+    cit: str,
+    vfc: pd.DataFrame | None = None,
+    type: str = "h",
+    dlm: str = ";",
+    plot: bool = False,
+) -> dict[str, int | list[str]]:
+    """Compute the inverse-variance-weighted expertise diversity index.
+
+    Divide each document's citation count by the variance for its category,
+    then rank categories by their total weighted citations.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Bibliometric data with at least two rows and three columns.
+    cat : str
+        Column containing one or more subject categories per document.
+    id : str
+        Document identifier column. Rows with missing identifiers are dropped.
+    cit : str
+        Citation count column. Counts are coerced to non-negative integers.
+        Rows with missing counts are dropped.
+    vfc : pandas.DataFrame, optional
+        Population variances with columns ``cat`` and ``var``. When omitted,
+        estimate the sample variance within each category. Categories without
+        a variance are excluded. Zero variances are replaced with 0.01.
+    type : {"h", "g"}, default "h"
+        Rank rule applied to the weighted category citation totals.
+    dlm : str, default ";"
+        Delimiter pattern for splitting categories.
+    plot : bool, default False
+        Reserved for plotting support. True raises NotImplementedError.
+
+    Returns
+    -------
+    dict
+        ``value`` is the index and ``categories`` is the list of core categories
+        ordered by descending weighted citation total.
+
+    References
+    ----------
+    Nandy, A., Lathabai, H. H., and Singh, V. K. (2023).
+    x_d-index: An overall scholarly expertise index for the research portfolio
+    management of institutions. doi:10.5281/zenodo.8305585.
+    The variance adjustment follows xxdi 1.26.8.
+    """
+    rows = _label_citations(df, cat, id, cit, dlm)
+    rows = rows.loc[rows["label"].ne("")]
+    if vfc is None:
+        rows = rows.assign(var=rows.groupby("label")["cit"].transform(_sample_variance))
+    else:
+        _validate_category_statistic(vfc, "var", "vfc")
+        rows = rows.merge(
+            vfc[["cat", "var"]].rename(columns={"cat": "label"}),
+            on="label",
+            how="left",
+        )
+
+    missing = rows["var"].isna()
+    if missing.any():
+        _logger.info(
+            "Excluding categories without citation variances (%d total).",
+            rows.loc[missing, "label"].nunique(),
+        )
+        rows = rows.loc[~missing]
+    variances = rows["var"].astype(float)
+    zero = variances.eq(0)
+    if zero.any():
+        labels = rows.loc[zero, "label"].unique()
+        _logger.info("Using variance 0.01 for %s.", ", ".join(labels))
+
+    rows = rows.assign(cit=rows["cit"] / variances.mask(zero, 0.01))
     value, categories = _rank_labels(rows, type, plot)
     return {"value": value, "categories": categories}

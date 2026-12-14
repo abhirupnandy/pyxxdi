@@ -44,7 +44,7 @@ generated.
     are deferred to whichever phase implements `xd_index` variants.
   - `xo_index_{h,g}.json`: `{"value": <int>, "categories": [...]}`.
   - `ivw_xd_index_{h,g}.json`: `{"value": <int>, "categories": [...]}`, generated with
-    `vfc = NULL` (R estimates sample variances from the data itself). R printed warnings
+    `vfc = NULL` (R estimates sample variances from the data itself). R printed messages
     during generation: 26 categories were excluded for missing/inestimable variance, and 1
     category ("Limnology") had zero variance and was assigned a 0.01 floor. The Python port
     must reproduce this exact fallback behaviour, not silently drop or re-derive it
