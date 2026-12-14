@@ -5,6 +5,23 @@ Tracks the exact R environment used to generate the golden fixtures under
 corresponding entry here so a parity mismatch can be traced back to a known,
 reproducible R run.
 
+## Check or reproduce the fixtures in Python
+
+Run from the repository root.
+
+```sh
+python tools/generate_golden_fixtures.py
+python tools/generate_golden_fixtures.py --output-dir /tmp/pyxxdi-fixtures
+```
+
+The [Python generator](../tools/generate_golden_fixtures.py) uses only the
+standard library. It reads the checked-in `wosdata.csv` and calculates all 12
+expected results independently of `pyxxdi`. By default it compares their values
+and ordered labels against the original R JSON files. With `--output-dir`, it
+writes regenerated JSON and a copy of the input CSV to an empty directory.
+
+## R fixture provenance
+
 Fill in one entry per fixture batch, in the format below, when fixtures are
 generated.
 
@@ -29,8 +46,8 @@ generated.
 - Other xxdi Imports used: checkmate 2.3.4, dplyr 1.2.1, ggplot2 4.0.3, tidyr 1.3.2
 - jsonlite version (fixture export only, not an xxdi dependency): 2.0.0
 - Platform: Linux 6.18.33.2-microsoft-standard-WSL2 (x86_64-pc-linux-gnu)
-- Generating script: `tools/r/generate_golden_fixtures.R`, run as
-  `Rscript tools/r/generate_golden_fixtures.R` from the repo root.
+- Generating script: [original R generator](https://github.com/abhirupnandy/pyxxdi/blob/177d732/tools/r/generate_golden_fixtures.R),
+  run as `Rscript tools/r/generate_golden_fixtures.R` from the repo root.
 - Input data: the bundled `WoSdata` dataset (2355 rows), exported verbatim as
   `tests/data/golden/wosdata.csv`. Columns: `UT.Unique.WOS.ID` (id), `Times.Cited.WoS.Core`
   (cit), `Keywords.Plus` (kw, `;`-delimited), `WoS.Categories` (cat, `;`-delimited).

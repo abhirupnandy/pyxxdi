@@ -34,9 +34,10 @@ avoid importing it when `plot=False`.
 Put pytest tests in `tests/test_*.py`. For ported functions, compare both
 the index value and the order of core labels against the R fixtures where
 applicable. Cover missing data, ties, and delimiter handling when affected.
-Regenerate fixtures from R with `Rscript tools/r/generate_golden_fixtures.R`
-and record the reference environment in `docs/parity.md`. Never edit a fixture
-to make a failing test pass.
+Check the R fixtures with `python tools/generate_golden_fixtures.py`. Use
+`--output-dir` to regenerate them in an empty directory. See
+`docs/parity.md` for the reference environment. Never edit a fixture to
+make a failing test pass.
 
 ## Commits and Pull Requests
 
